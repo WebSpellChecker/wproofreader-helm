@@ -112,6 +112,9 @@ jobs:
         with:
           fetch-depth: 0  # ct compares against the target branch
 
+      - name: Test release push authentication
+        run: python3 scripts/test-release-push.py
+
       - uses: azure/setup-helm@9bc31f4ebc9c6b171d7bfbaa5d006ae7abdb4310  # v5.0.1
 
       - uses: actions/setup-python@v7
@@ -123,7 +126,9 @@ jobs:
           go-version: "1.26.x"
           cache: false
 
-      - uses: helm/chart-testing-action@6ec842c01de15ebb84c8627d2744a0c2f2755c9f  # v2.8.0
+      - uses: helm/chart-testing-action@720270857a28afd41e2426521a7801db09e9b510  # v2.9.0
+        with:
+          version: "3.14.0"  # Preserve the tested ct version when updating the installer.
 
       - name: Install manifest validator
         run: |

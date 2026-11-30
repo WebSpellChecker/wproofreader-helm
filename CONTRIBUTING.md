@@ -72,6 +72,44 @@ Do not change the chart `version` in `wproofreader/Chart.yaml` or `wproofreader/
 in your pull request: the check rejects it.
 The release pull request changes them.
 
+## Release automation setup
+
+The release workflow uses the existing `wsc-helm-ci` GitHub App to push generated
+release files and sync `development` from `main`. App pushes start checks on the
+new PR head automatically. See [GitHub's workflow triggering rules](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow).
+
+The App must be installed on this repository with **Contents: read and write**.
+In the repository's Actions settings, set `RELEASE_APP_CLIENT_ID` to the App's
+client ID, and `RELEASE_APP_PRIVATE_KEY` to the App key issued for GitHub Actions.
+The workflow requests a Contents-write token for this repository only. The
+token action revokes it when the job finishes. Missing configuration stops
+preparation, and token creation must succeed before publishing starts.
+
+The current `development` rules allow fast-forward pushes. If a PR requirement
+is added, review the release design with the repository owners first. A ruleset
+exception for `wsc-helm-ci` would also apply to its TeamCity tokens that can write
+to this repository.
+
+Preparation validates the generated files before pushing them. The App push
+starts checks on the new head; the follow-up preparation run waits for the first
+run to finish and makes no new commit when the release files are unchanged.
+Review the required checks on the latest commit before merging the release PR.
+
+To verify the setup, open or update the release PR from `development` to `main`:
+the release commit must push successfully, its checks must start without manual
+approval, and the follow-up preparation run must finish without another commit.
+After an approved release merge, check that publication succeeds and
+`development` contains the merge commit from `main`.
+
+Local checks for workflow changes:
+
+```bash
+actionlint
+shellcheck scripts/push-development.sh
+python3 scripts/test-release-push.py
+make check
+```
+
 ## Release a new chart version
 
 `main` holds only released versions.

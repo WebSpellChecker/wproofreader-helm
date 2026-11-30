@@ -11,6 +11,8 @@ name: Release chart
 #   GitHub Release with the chart package, and the Helm repository index on gh-pages. Then it
 #   brings development up to main. A push to main that is not such a merge publishes nothing.
 #   Each publish step skips work that is already done, so a failed run can be re-run.
+# - Pushes to development require the wsc-helm-ci GitHub App. Its pushes start the
+#   checks on the new commit automatically. See CONTRIBUTING.md for installation and rulesets.
 on:
   pull_request:
     types: [opened, reopened, synchronize]
@@ -34,12 +36,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
-      contents: write       # commit the release files to development
+      contents: read        # the App token pushes the release files
       statuses: write       # the release-ready status
       pull-requests: write  # the title and the description of the release pull request
     concurrency:
       group: release-prepare-${{ github.event.pull_request.number }}
-      cancel-in-progress: true
+      # A push with the App token starts a new run of this event. It must wait, not cancel this run.
+      cancel-in-progress: false
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -71,6 +74,17 @@ jobs:
           if ! git merge-base --is-ancestor origin/main HEAD; then
             echo "error: development does not contain main. Re-run the publish job of the last release," >&2
             echo "or merge main into development with a merge commit." >&2
+            exit 1
+          fi
+
+      - name: Check release App configuration
+        if: steps.state.outputs.current == 'true'
+        env:
+          APP_CLIENT_ID: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+        run: |
+          if [ -z "${APP_CLIENT_ID}" ] || [ -z "${APP_PRIVATE_KEY}" ]; then
+            echo "::error::Set RELEASE_APP_CLIENT_ID and RELEASE_APP_PRIVATE_KEY; see CONTRIBUTING.md."
             exit 1
           fi
 
@@ -132,27 +146,6 @@ jobs:
           echo "last=${last}" >> "$GITHUB_OUTPUT"
           echo "result=${result}" >> "$GITHUB_OUTPUT"
 
-      - name: Commit the release files to development
-        id: commit
-        if: steps.state.outputs.current == 'true'
-        env:
-          RESULT: ${{ steps.prepare.outputs.result }}
-        run: |
-          if git diff --quiet; then
-            echo "The release files are up to date."
-          else
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            if [ "${RESULT}" = none ]; then
-              git commit --quiet --all -m "chore(release): no chart release"
-            else
-              git commit --quiet --all -m "chore(release): ${RESULT}"
-            fi
-            git push --quiet origin HEAD:refs/heads/development
-            echo "Committed $(git log -1 --format='%h %s')"
-          fi
-          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-
       - uses: azure/setup-helm@9bc31f4ebc9c6b171d7bfbaa5d006ae7abdb4310  # v5.0.1
         if: steps.state.outputs.current == 'true'
 
@@ -169,6 +162,49 @@ jobs:
           gopath=$(go env GOPATH)
           export PATH="${gopath}/bin:${PATH}"
           make check
+
+      - name: Commit the release files
+        id: files
+        if: steps.state.outputs.current == 'true'
+        env:
+          RESULT: ${{ steps.prepare.outputs.result }}
+        run: |
+          if git diff --quiet; then
+            echo "The release files are up to date."
+            echo "push=false" >> "$GITHUB_OUTPUT"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            if [ "${RESULT}" = none ]; then
+              git commit --quiet --all -m "chore(release): no chart release"
+            else
+              git commit --quiet --all -m "chore(release): ${RESULT}"
+            fi
+            echo "push=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Create the token for the push to development
+        id: app
+        if: steps.files.outputs.push == 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+
+      - name: Push the release commit to development
+        id: commit
+        if: steps.state.outputs.current == 'true'
+        env:
+          PUSH: ${{ steps.files.outputs.push }}
+          PUSH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          if [ "${PUSH}" = true ]; then
+            ./scripts/push-development.sh HEAD
+            echo "Pushed $(git log -1 --format='%h %s')"
+          fi
+          # Set only after the push: the release-ready status needs a commit that GitHub has.
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Update the title and the description of the release pull request
         if: steps.state.outputs.current == 'true'
@@ -267,6 +303,15 @@ jobs:
             echo "version=${version}"
           } >> "$GITHUB_OUTPUT"
 
+      - name: Create the token for the push to development
+        id: app
+        if: steps.release.outputs.merged == 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+
       - uses: azure/setup-helm@9bc31f4ebc9c6b171d7bfbaa5d006ae7abdb4310  # v5.0.1
         if: steps.release.outputs.publish == 'true'
 
@@ -349,7 +394,12 @@ jobs:
 
       - name: Bring development up to main
         if: steps.release.outputs.merged == 'true'
+        env:
+          PUSH_TOKEN: ${{ steps.app.outputs.token }}
         run: |
+          # The checkout below can replace the working tree: keep a copy of the script.
+          push="${RUNNER_TEMP}/push-development.sh"
+          cp scripts/push-development.sh "${push}"
           # Never a force push: a fast-forward, or a merge commit when development has new commits.
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -358,7 +408,7 @@ jobs:
           if git merge-base --is-ancestor "${GITHUB_SHA}" "${development}"; then
             echo "development already contains ${GITHUB_SHA}."
           elif git merge-base --is-ancestor "${development}" "${GITHUB_SHA}"; then
-            git push --quiet origin "${GITHUB_SHA}:refs/heads/development"
+            "${push}" "${GITHUB_SHA}"
             echo "development fast-forwarded to ${GITHUB_SHA}."
           else
             git checkout --quiet --detach "${development}"
@@ -368,7 +418,7 @@ jobs:
               echo "on a branch, resolve the conflict, merge that branch with a merge commit, and re-run this job." >&2
               exit 1
             fi
-            git push --quiet origin HEAD:refs/heads/development
+            "${push}" HEAD
             echo "Merged main into development: $(git rev-parse --short HEAD)."
           fi
 
