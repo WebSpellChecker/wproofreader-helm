@@ -2,6 +2,16 @@ apiVersion: v1
 entries:
   wproofreader:
   - apiVersion: v2
+    appVersion: 6.20.1.0
+    created: "2026-12-01T10:10:22.504142971Z"
+    description: A Helm chart for deploying webspellchecker/wproofreader in Kubernetes
+    digest: 0ca5b34eabd4c1d3bcfd94ad0fac606b1b1d0333287777c6fe488893a6aa1859
+    name: wproofreader
+    type: application
+    urls:
+    - https://github.com/WebSpellChecker/wproofreader-helm/releases/download/v1.6.0/wproofreader-1.6.0.tgz
+    version: 1.6.0
+  - apiVersion: v2
     appVersion: 6.19.0.0
     created: "2026-10-23T09:24:38.692783297Z"
     description: A Helm chart for deploying webspellchecker/wproofreader in Kubernetes
@@ -31,4 +41,4 @@ entries:
     urls:
     - https://github.com/WebSpellChecker/wproofreader-helm/releases/download/v1.4.0/wproofreader-1.4.0.tgz
     version: 1.4.0
-generated: "2026-10-23T09:24:38.691544715Z"
+generated: "2026-12-01T10:10:22.503117499Z"
