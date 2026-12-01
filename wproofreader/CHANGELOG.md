@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.6.0](https://github.com/WebSpellChecker/wproofreader-helm/compare/v1.5.0...v1.6.0) - 2026-12-01
+
+### Features
+
+* update WProofreader Server to 6.20.0.0 (#29) ([f5964cb](https://github.com/WebSpellChecker/wproofreader-helm/commit/f5964cb508f0bf97bd8a8eb47774a2e18d61b696))
+
+### Bug fixes
+
+* update WProofreader Server to 6.20.1.0 (#32) ([92cbdc4](https://github.com/WebSpellChecker/wproofreader-helm/commit/92cbdc4d55c6ec8b3cea0f2d969f05c4d171e69c))
+
 ## [1.5.0](https://github.com/WebSpellChecker/wproofreader-helm/compare/v1.4.1...v1.5.0) - 2026-10-22
 
 ### Features
