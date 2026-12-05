@@ -112,6 +112,9 @@ jobs:
         with:
           fetch-depth: 0  # ct compares against the target branch
 
+      - name: Test release push authentication
+        run: python3 scripts/test-release-push.py
+
       - uses: azure/setup-helm@9bc31f4ebc9c6b171d7bfbaa5d006ae7abdb4310  # v5.0.1
 
       - uses: actions/setup-python@v7
