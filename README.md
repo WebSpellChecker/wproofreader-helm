@@ -49,7 +49,10 @@ in `values.yaml`.
 
 ## License activation
 
-From WProofreader Server 6.22.0.0 on, the recommended way is an [activated license](#activated-license). The pods then do not activate the license, so no license ticket is needed and no activation attempts are spent. With an earlier release, use a [license ticket](#license-ticket).
+The license can be given to the pods in either of two ways:
+
+- an [activated license](#activated-license). **This is the recommended way** from WProofreader Server 6.22.0.0 on: the pods do not activate the license, spend no activation attempts, and need no license ticket;
+- a [license ticket](#license-ticket). Each new pod activates the license on start and spends an activation attempt. This works with every release, and is the only way before 6.22.0.0.
 
 ### Activated license
 
