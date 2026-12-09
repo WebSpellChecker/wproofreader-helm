@@ -155,3 +155,10 @@ Name of the Secret holding the license ticket ID (key: license).
 {{- define "wproofreader.licenseSecretName" -}}
 {{- .Values.licenseExistingSecret | default (printf "%s-lic" (include "wproofreader.fullname" .)) -}}
 {{- end -}}
+
+{{/*
+Name of the Secret holding the activated license (key: activated-license).
+*/}}
+{{- define "wproofreader.activatedLicenseSecretName" -}}
+{{- .Values.activatedLicenseExistingSecret | default (printf "%s-activated-lic" (include "wproofreader.fullname" .)) -}}
+{{- end -}}

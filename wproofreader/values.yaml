@@ -17,6 +17,19 @@ licenseTicketID: ""
 # Restart the Deployment yourself after changing the ticket in that Secret.
 licenseExistingSecret: ""
 
+# an activated license (WProofreader Server 6.22.0.0 or later), passed to the container as WPR_LICENSE.
+# It is the license itself, already activated and not tied to a machine, so the server does not activate,
+# no activation attempts are spent and any number of replicas can share it; it wins over the license ticket.
+# It works only with the release it was issued for. Enter it here or pass it with --set activatedLicense=...
+# It cannot be withdrawn, so keep it out of git, or put it into a Secret of your own (below).
+activatedLicense: ""
+
+# name of a pre-existing Secret holding the activated license under the key `activated-license`.
+# When set, the chart renders no Secret of its own for it and activatedLicense is ignored.
+# It can be the Secret of licenseExistingSecret, with the ticket under `license` beside it.
+# Restart the Deployment yourself after changing the value in that Secret.
+activatedLicenseExistingSecret: ""
+
 # extra environment variables to pass to the container
 extraEnv: []
 # extraEnv:
