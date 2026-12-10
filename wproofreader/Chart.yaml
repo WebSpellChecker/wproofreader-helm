@@ -4,6 +4,6 @@ description: A Helm chart for deploying webspellchecker/wproofreader in Kubernet
 
 type: application
 
-version: 1.6.0
+version: 1.7.0
 
 appVersion: "6.21.0.0"
