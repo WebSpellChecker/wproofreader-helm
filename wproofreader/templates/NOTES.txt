@@ -13,6 +13,14 @@ Version:
 
 Port forwarding to the app server can be enabled with the following command (sudo might be required on some platforms)
     kubectl port-forward --namespace {{ .Release.Namespace }} svc/{{ include "wproofreader.fullname" . }} {{ .Values.webPort | default (include "wproofreader.defaultWebPort" .) }}:{{ include "wproofreader.servicePort" . }}
+{{- if or .Values.activatedLicense .Values.activatedLicenseExistingSecret }}
+
+The pods start with the activated license in the "activated-license" key of Secret "{{ include "wproofreader.activatedLicenseSecretName" . }}"
+(WProofreader Server 6.22.0.0 or later) and do not activate.
+{{- if .Values.activatedLicenseExistingSecret }} After you put a new value into that Secret, restart them:
+    kubectl rollout restart --namespace {{ .Release.Namespace }} deployment/{{ include "wproofreader.fullname" . }}
+{{- end }}
+{{- end }}
 {{- if .Values.database.enabled }}
 
 Database service provider is ENABLED (schema "{{ .Values.database.name }}" on {{ .Values.database.host }}).

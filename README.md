@@ -49,7 +49,44 @@ in `values.yaml`.
 
 ## License activation
 
-There are four ways the service can be activated:
+The license can be given to the pods in either of two ways:
+
+- an [activated license](#activated-license). **This is the recommended way** from WProofreader Server 6.22.0.0 on: the pods do not activate the license, spend no activation attempts, and need no license ticket;
+- a [license ticket](#license-ticket). Each new pod activates the license on start and spends an activation attempt. This works with every release, and is the only way before 6.22.0.0.
+
+### Activated license
+
+An activated license is the license itself, already activated, in place of the License ID that a pod activates on start. It is not tied to a machine and spends no activation attempts, so any number of replicas, including the ones the HPA adds, can start with the same value. No license ticket is needed with it: leave `licenseTicketID` and `licenseExistingSecret` unset. If a ticket is set as well, the activated license wins.
+
+Get the value for your release on the release page in the WProofreader [release portal](https://docs.wproofreader.com/admin-panel/release-portal). The chart passes it to the container as `WPR_LICENSE`, and takes it in the same ways as the license ticket:
+
+1. Through the `values.yaml` config file (`activatedLicense` parameter), or during chart deployment/upgrade CLI call using the flag:
+
+```shell
+--set activatedLicense="${WPR_LICENSE}"
+```
+
+provided that `WPR_LICENSE` holds the value in your environment. The chart stores it in a Secret of its own.
+
+2. Through a pre-existing Secret (`activatedLicenseExistingSecret` parameter). The chart does not create a Secret for it. It reads the value from the `activated-license` key of the specified Secret, so the value is not stored in the chart values or the Helm release. It can be the same Secret as `licenseExistingSecret`, with the ticket under `license` beside it.
+
+```shell
+kubectl -n wsc create secret generic wpr-activated-license --from-literal=activated-license="${WPR_LICENSE}"
+helm install wproofreader-app ./wproofreader --namespace wsc --set activatedLicenseExistingSecret=wpr-activated-license
+```
+
+> [!IMPORTANT]
+> The activated license cannot be withdrawn: whoever has the value can start servers of that release until the license term ends. Do not commit a values file that holds it. A Secret of your own (option 2) keeps it out of the chart values and the Helm release.
+
+- The value works only with the release it was issued for. When you upgrade to another release, pass the value of that release with the same `helm upgrade`, or put it into your Secret right before it: a pod reads it when it starts.
+- It works until the end of the license term. After a renewal, pass the new value with `helm upgrade`, or put it into your Secret and restart the Deployment (`kubectl -n wsc rollout restart deployment/wproofreader-app`).
+- The pods do not contact the license server, and activation and deactivation are refused while the activated license is set.
+
+To sync your Secret from an external secret store, see [Extra volumes](#extra-volumes), and map the value to the `activated-license` key.
+
+### License ticket
+
+There are four ways the service can be activated with a license ticket:
 
 1. During `docker build` by setting the `WPR_LICENSE_TICKET_ID` argument in Dockerfile or CLI (`--build-arg WPR_LICENSE_TICKET_ID=${MY_LOCAL_VARIABLE}`).
 2. Through the `values.yaml` config file (`licenseTicketID` parameter).
@@ -75,7 +112,7 @@ once at container start, and the chart only restarts pods automatically for the 
 To sync that Secret from an external secret store, see [Extra volumes](#extra-volumes).
 
 > [!IMPORTANT]
-> If you are attempting to build a production environment, it's recommended to use the custom Docker image with WProofreader Server instead of the public one published on Docker Hub. With the custom image, you won't need to activate the license on the container start. Thus, you just skip this step. Otherwise, you may face the issue with reaching the maximum allowed number of license activation attempts (by default, 25). In this case, you need to [contact support](https://webspellchecker.com/contact-us/) to extend/reset the license activation limit. Nevertheless, using the public image is acceptable for evaluation, testing and development purposes.
+> If you are attempting to build a production environment, it's recommended to use the custom Docker image with WProofreader Server instead of the public one published on Docker Hub. With the custom image, you won't need to activate the license on the container start. Thus, you just skip this step. Otherwise, you may face the issue with reaching the maximum allowed number of license activation attempts (by default, 25). In this case, you need to [contact support](https://webspellchecker.com/contact-us/) to extend/reset the license activation limit. Nevertheless, using the public image is acceptable for evaluation, testing and development purposes. From version 6.22.0.0 on, an [activated license](#activated-license) avoids the limit as well.
 
 ## HTTPS
 
@@ -458,6 +495,8 @@ For dynamic scaling based on resource utilization, you can use Kubernetes Horizo
 To use the HPA, you need to turn on the metrics server in your Kubernetes cluster. The HPA will then automatically change the number of pods in a deployment based on how much CPU is being used.
 The HPA is not enabled by default in the Helm chart. To enable it, set the `autoscaling.enabled` parameter to `true` in the `values.yaml` file.
 
+When the license is activated on container start, each new pod activates it and spends an activation attempt, so scaling up and down uses the attempts up over time. From version 6.22.0.0 on, an [activated license](#activated-license) spends none.
+
 > [!IMPORTANT]
 > WProofreader Server can be scaled only based on CPU usage metric. The `targetMemoryUtilizationPercentage` is not supported.
 
@@ -483,6 +522,9 @@ Keep in mind, that upcoming `helm upgrade` have to carry on the `licenseTicketID
 so that it's not overwritten with the (empty) value from `values.yaml`.
 To stop repeating the flag, put the ticket in a Secret of your own and set
 `licenseExistingSecret` instead, see [License activation](#license-activation).
+
+If the pods use an activated license, check that the value in the Secret was issued for
+the release the pods run, see [Activated license](#activated-license).
 
 ### Something got broken following helm upgrade
 
@@ -522,12 +564,12 @@ and `wproofreader-app-values.yaml` – name of the file the data will be written
 
 > [!WARNING]
 > If you set passwords inline, this file contains the MySQL root password, the
-> `appserver` and `app_service` passwords, and the license ticket in plain text.
-> Strip them before sending the file to anyone:
+> `appserver` and `app_service` passwords, the license ticket and the activated license in
+> plain text. Strip them before sending the file to anyone:
 >
 > ```shell
 > helm get values --all --namespace wsc wproofreader-app \
->   | sed -E 's/^([[:space:]]*)(appServerPassword|rootPassword|adminPanelPassword|licenseTicketID):.*/\1\2: "<redacted>"/' \
+>   | sed -E 's/^([[:space:]]*)(appServerPassword|rootPassword|adminPanelPassword|licenseTicketID|activatedLicense):.*/\1\2: "<redacted>"/' \
 >   > wproofreader-app-values.yaml
 > ```
 
@@ -536,6 +578,10 @@ and `wproofreader-app-values.yaml` – name of the file the data will be written
 ```shell
 helm get manifest --namespace wsc wproofreader-app > manifests.yaml
 ```
+
+The manifests include the Secrets the chart creates: the license ticket, the activated license
+and, with HTTPS, the TLS key, base64-encoded, which is not encryption. Remove those Secrets before
+sending the file to anyone.
 
 If you do not have access to `helm`, same can be accomplished using
 `kubectl`. To get manifests for all resources in the `wsc` namespace, run:

@@ -1,0 +1,3 @@
+# An activated license given as a value: the chart renders a Secret of its own for it.
+# Not a real license: the scenario only renders and validates the manifests.
+activatedLicense: "4:not-a-real-license"

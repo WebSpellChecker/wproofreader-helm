@@ -121,6 +121,13 @@ spec:
                 secretKeyRef:
                   name: {{ include "wproofreader.licenseSecretName" . }}
                   key: license
+            {{- if or .Values.activatedLicense .Values.activatedLicenseExistingSecret }}
+            - name: WPR_LICENSE
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "wproofreader.activatedLicenseSecretName" . }}
+                  key: activated-license
+            {{- end }}
       volumes:
         {{- with .Values.extraVolumes }}
         {{- toYaml . | nindent 8 }}
